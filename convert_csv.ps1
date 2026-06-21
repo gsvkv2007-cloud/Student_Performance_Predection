@@ -1,6 +1,10 @@
 $csv = Import-Csv 'c:\Users\gsvkv\project\student_performance_updated_1000.csv'
 $records = @()
 $counter = 1
+
+# Track every ID already written to the output to prevent any duplicates
+$usedIds = @{}
+
 foreach ($row in $csv) {
     $name = $row.Name
     $gender = $row.Gender
@@ -25,34 +29,48 @@ foreach ($row in $csv) {
 
     $studyHoursVal = [double]$studyHours
     $attendanceVal = [double]$attendance
-    $prevGradeVal = [double]$prevGrade
-    $fgVal = [double]$fg
-    $ecVal = [int][double]$ec
-    $shVal = [double]$sh
-    $attPctVal = [double]$attPct
+    $prevGradeVal  = [double]$prevGrade
+    $fgVal         = [double]$fg
+    $ecVal         = [int][double]$ec
+    $shVal         = [double]$sh
+    $attPctVal     = [double]$attPct
 
-    # Skip outliers (including Screen Time >=0 and <=24, Sleep Hours equivalent to Att% between 20 and 120, i.e., 2.0h to 12.0h)
+    # Skip outliers: screen time [0,5], sleep proxy [20,120], grade [0,100], attendance [0,100]
     if ($studyHoursVal -lt 0 -or $attendanceVal -gt 100 -or $fgVal -lt 0 -or $fgVal -gt 100 -or
-        $shVal -lt 0 -or $shVal -gt 24 -or $attPctVal -lt 20 -or $attPctVal -gt 120) { continue }
+        $shVal -lt 0 -or $shVal -gt 5 -or $attPctVal -lt 20 -or $attPctVal -gt 120) { continue }
 
-    $sid = $row.StudentID
-    if ([string]::IsNullOrWhiteSpace($sid)) { $sid = $counter }
+    # Determine base ID
+    $rawSid = $row.StudentID
+    if ([string]::IsNullOrWhiteSpace($rawSid)) {
+        $baseKey = 'GEN' + $counter
+    } else {
+        $baseKey = [string]([int][double]$rawSid)
+    }
 
-    $ocBool = if ($oc -eq 'True') { 'true' } else { 'false' }
+    # Ensure uniqueness: if already used, append -2, -3, etc.
+    $idKey = $baseKey
+    if ($usedIds.ContainsKey($idKey)) {
+        $suffix = 2
+        while ($usedIds.ContainsKey($baseKey + '-' + $suffix)) { $suffix++ }
+        $idKey = $baseKey + '-' + $suffix
+    }
+    $usedIds[$idKey] = $true
 
+    $ocBool    = if ($oc -eq 'True') { 'true' } else { 'false' }
     $cleanName = $name -replace '"', '\"' -replace "'", "\'"
-    
-    # Calculate Sleep Hours (Attendance % column / 10) and Screen Time (Study Hours column)
-    $sleepHours = $attPctVal / 10.0
-    $screenTime = $shVal
 
-    $record = '  {"StudentID": "STU' + [string]([int][double]$sid) + '", "Name": "' + $cleanName + '", "Gender": "' + $gender + '", "AttendanceRate": ' + $attendanceVal + ', "StudyHoursPerWeek": ' + $studyHoursVal + ', "PreviousGrade": ' + $prevGradeVal + ', "ExtracurricularActivities": ' + $ecVal + ', "ParentalSupport": "' + $ps + '", "FinalGrade": ' + $fgVal + ', "OnlineClassesTaken": ' + $ocBool + ', "SleepHours": ' + $sleepHours + ', "ScreenTime": ' + $screenTime + '}'
+    # SleepHours encoded in 'Attendance (%)' column (divide by 10 to get hours)
+    # ScreenTime encoded in 'Study Hours' extra column
+    $sleepHours = [math]::Round($attPctVal / 10.0, 1)
+    $screenTime = [math]::Round($shVal, 1)
+
+    $record = '  {"StudentID": "STU' + $idKey + '", "Name": "' + $cleanName + '", "Gender": "' + $gender + '", "AttendanceRate": ' + $attendanceVal + ', "StudyHoursPerWeek": ' + $studyHoursVal + ', "PreviousGrade": ' + $prevGradeVal + ', "ExtracurricularActivities": ' + $ecVal + ', "ParentalSupport": "' + $ps + '", "FinalGrade": ' + $fgVal + ', "OnlineClassesTaken": ' + $ocBool + ', "SleepHours": ' + $sleepHours + ', "ScreenTime": ' + $screenTime + '}'
     $records += $record
     $counter++
 }
 
-$output = "// Student Performance Dataset - Parsed from student_performance_updated_1000.csv`n"
-$output += "// Clean records with no missing values and no outliers`n"
+$output  = "// Student Performance Dataset - Parsed from student_performance_updated_1000.csv`n"
+$output += "// Clean records: no missing values, no outliers, all StudentIDs unique`n"
 $output += "window.studentDataset = [`n"
 $output += ($records -join ",`n")
 $output += "`n];`n"

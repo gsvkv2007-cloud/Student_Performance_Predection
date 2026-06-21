@@ -1214,6 +1214,8 @@ body::before {
 
 .table-container {
   overflow-x: auto;
+  overflow-y: auto;
+  max-height: 480px;
   border-radius: var(--radius-md);
   border: 1px solid var(--glass-border);
 }
@@ -1226,6 +1228,9 @@ body::before {
 
 .explorer-table thead {
   background: rgba(15, 23, 42, 0.6);
+  position: sticky;
+  top: 0;
+  z-index: 2;
 }
 
 .explorer-table th {

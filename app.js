@@ -256,15 +256,15 @@ function loadPreset(key) {
 function findExactDatabaseMatch(features) {
   const dataset = window.studentDataset || [];
   return dataset.filter(student => 
-    Math.abs(student.StudyHoursPerWeek - features.StudyHoursPerWeek) < 0.01 &&
-    Math.abs(student.AttendanceRate - features.AttendanceRate) < 0.01 &&
-    Math.abs(student.PreviousGrade - features.PreviousGrade) < 0.01 &&
+    Math.abs(student.StudyHoursPerWeek - features.StudyHoursPerWeek) < 0.55 &&
+    Math.abs(student.AttendanceRate - features.AttendanceRate) < 1.5 &&
+    Math.abs(student.PreviousGrade - features.PreviousGrade) < 1.5 &&
     student.ExtracurricularActivities === features.ExtracurricularActivities &&
     student.ParentalSupport === features.ParentalSupport &&
     student.OnlineClassesTaken === features.OnlineClassesTaken &&
     student.Gender === features.Gender &&
-    Math.abs(student.SleepHours - features.SleepHours) < 0.01 &&
-    Math.abs(student.ScreenTime - features.ScreenTime) < 0.01
+    Math.abs(student.SleepHours - features.SleepHours) < 0.15 &&
+    Math.abs(student.ScreenTime - features.ScreenTime) < 0.15
   );
 }
 
